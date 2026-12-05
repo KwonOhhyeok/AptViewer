@@ -7,6 +7,7 @@ Google 스프레드시트 summary 시트를 GitHub Pages에서 Vue 3로 테이�
 - GitHub Pages + Jekyll 기반 정적 호스팅
 - Google 스프레드시트 첫 번째 시트(summary) 데이터 로드
 - 원본 형식(2단 헤더 + 18열)을 그대로 테이블 렌더링
+- AptSeeker가 가격 출처와 계약일을 제공하면 데스크톱 표와 모바일 카드에 표시
 - 지역구 정렬 (서울 → 경기도 → 그 외, 각 그룹 내 지역구 오름차순)
 
 ## 설정 방법
@@ -17,9 +18,9 @@ Google 스프레드시트 summary 시트를 GitHub Pages에서 Vue 3로 테이�
 2. 파일 > 공유 > 링크가 있는 모든 사용자에게 공개 (또는) 파일 > 웹에 게시
 3. CSV 접근이 가능하도록 공개
 
-### 2. index.html 설정
+### 2. CSV 주소 설정
 
-`AptViewer/index.html`에서 아래 중 하나만 설정하세요.
+`assets/js/config.js`에서 아래 중 하나만 설정하세요.
 
 - **CSV_URL 사용 (가장 간단)**
 

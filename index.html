@@ -636,6 +636,10 @@
             <span class="text-base font-bold text-secondary">{{ card.jeonseRate }}</span>
           </div>
         </div>
+        <div v-if="card.saleEvidence || card.rentEvidence" class="text-[11px] text-outline space-y-1">
+          <p v-if="card.saleEvidence">매매 · {{ card.saleEvidence }}</p>
+          <p v-if="card.rentEvidence">전세 {{ card.rentPrice }} · {{ card.rentEvidence }}</p>
+        </div>
         <div class="flex items-center justify-between">
           <span class="text-[11px] text-outline">{{ [card.size, card.builtYear].filter(Boolean).join(' · ') }}</span>
           <span class="text-[11px] text-outline">{{ card.updatedAt }}</span>

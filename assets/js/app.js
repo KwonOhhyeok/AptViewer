@@ -277,6 +277,11 @@ Vue.createApp({
       const dongPos    = p("생활권(동)");
       const unitsPos   = p("세대수");
       const salePos    = p("매매가");
+      const rentPos    = p("전세가");
+      const saleSourcePos = p("매매가 출처");
+      const saleDatePos = p("매매 계약일");
+      const rentSourcePos = p("전세가 출처");
+      const rentDatePos = p("전세 계약일");
       const gapPos     = p("투자금(매-전)");
       const ratePos    = p("전세가율");
       const sizePos    = p("공급평형");
@@ -288,6 +293,9 @@ Vue.createApp({
         dong:       dongPos    >= 0 ? row[dongPos]    : "",
         units:      unitsPos   >= 0 ? row[unitsPos]   : "",
         salePrice:  salePos    >= 0 ? row[salePos]    : "",
+        rentPrice:  rentPos    >= 0 ? row[rentPos]    : "",
+        saleEvidence: [row[saleSourcePos], row[saleDatePos]].filter(Boolean).join(" · "),
+        rentEvidence: [row[rentSourcePos], row[rentDatePos]].filter(Boolean).join(" · "),
         gap:        gapPos     >= 0 ? row[gapPos]     : "",
         jeonseRate: ratePos    >= 0 ? row[ratePos]    : "",
         size:       sizePos    >= 0 ? row[sizePos]    : "",
@@ -812,16 +820,15 @@ Vue.createApp({
     }
 
     try {
-      const csv = await fetch(url).then((r) => r.text());
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`CSV HTTP ${response.status}`);
+      const csv = await response.text();
       const parsed = Papa.parse(csv, { skipEmptyLines: true });
       const cleaned = (parsed.data || [])
         .map((row) => row.map((cell) => (cell ?? "").toString().trim()))
         .filter((row) => row.some((cell) => cell.length > 0));
 
-      const baseLength = Math.max(
-        18,
-        ...cleaned.map((row) => row.length)
-      );
+      const baseLength = cleaned.reduce((width, row) => Math.max(width, row.length), 18);
       this.rawRows = cleaned.map((row) => {
         const padded = row.slice();
         while (padded.length < baseLength) padded.push("");
@@ -834,6 +841,9 @@ Vue.createApp({
       ];
       const computedNormalized = computedNames.map(normalizeColumn);
       const headerRow = this.rawRows[1] || [];
+      if (!headerRow.some((name) => normalizeColumn(name) === normalizeColumn("단지접근키"))) {
+        throw new Error("summary CSV header missing");
+      }
       const regulationIndex = headerRow.findIndex((name) => normalizeColumn(name) === REGULATION_COLUMN);
       if (regulationIndex >= 0) {
         for (const row of this.rawRows.slice(2)) {
@@ -866,6 +876,7 @@ Vue.createApp({
         (name) => normalizeColumn(name) === normalizeColumn("단지접근키")
       );
       if (keyIndex >= 0) {
+        const updatedAtIndex = headerRow.findIndex((name) => normalizeColumn(name) === normalizeColumn("최근수정일"));
         const infoIndexes = headerRow
           .map((name, index) => ({
             index,
@@ -875,7 +886,7 @@ Vue.createApp({
           .filter(
             (col) =>
               (col.group === "단지정보" || col.group === "시세") &&
-              !HIDDEN_COLUMNS.has(col.normalized) && col.normalized !== REGULATION_COLUMN &&
+            !HIDDEN_COLUMNS.has(col.normalized) && !OPTIONAL_COLUMNS.has(col.normalized) &&
               !computedNormalized.includes(col.normalized)
           )
           .map((col) => col.index);
@@ -889,8 +900,13 @@ Vue.createApp({
             return cell.length > 0 ? count + 1 : count;
           }, 0);
           const existing = deduped.get(key);
-          if (!existing || filledCount > existing.filledCount) {
-            deduped.set(key, { row, filledCount });
+          const updatedAt = String(row[updatedAtIndex] ?? "").trim();
+          const hasComparableDates = /^\d{4}-\d{2}-\d{2}/.test(updatedAt) &&
+            /^\d{4}-\d{2}-\d{2}/.test(existing?.updatedAt || "");
+          const shouldReplace = hasComparableDates && updatedAt !== existing.updatedAt
+            ? updatedAt > existing.updatedAt : filledCount > (existing?.filledCount ?? -1);
+          if (shouldReplace) {
+            deduped.set(key, { row, filledCount, updatedAt });
           }
         }
         this.rawRows = [this.rawRows[0], this.rawRows[1], ...Array.from(deduped.values()).map((v) => v.row)];
@@ -898,6 +914,7 @@ Vue.createApp({
 
       this.statusMessage = `총 ${Math.max(this.rawRows.length - 2, 0)}건 로드됨`;
     } catch (err) {
+      this.rawRows = [];
       console.error("Failed to load data:", err);
       this.statusMessage = "데이터 로드 실패. 스프레드시트 공개 설정을 확인해주세요.";
     }

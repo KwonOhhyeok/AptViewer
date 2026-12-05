@@ -13,11 +13,20 @@ window.AptViewerConfig = (() => {
       "구조",
       "전고점",
       "전고점시기",
-      "고점대비하락률"
+      "고점대비하락률",
+      "대표면적",
+      "원본 전용면적",
+      "자동수집 식별자",
+      "매매 관측일",
+      "매매 거래 표본 수",
+      "전세 관측일",
+      "전세 거래 표본 수"
     ].map(normalizeColumn)
   );
 
-  const OPTIONAL_COLUMNS = new Set(["전세갯수", "규제지역"].map(normalizeColumn));
+  const OPTIONAL_COLUMNS = new Set([
+    "전세갯수", "매매가 출처", "매매 계약일", "전세가 출처", "전세 계약일", "규제지역"
+  ].map(normalizeColumn));
 
   const NUMERIC_FILTER_COLUMNS = new Set(
     [
@@ -67,7 +76,11 @@ window.AptViewerConfig = (() => {
         "투자금(대출60%)",
         "투자금(대출40%)",
         "전세갯수",
-        "고점대비하락률"
+        "고점대비하락률",
+        "매매가 출처",
+        "매매 계약일",
+        "전세가 출처",
+        "전세 계약일"
       ]
     }
   ];
