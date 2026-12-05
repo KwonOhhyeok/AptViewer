@@ -18,8 +18,15 @@ const NUMERIC_FILTER_OPTIONS = [
   { label: "작거나 같음", value: "lte" }
 ];
 const REGULATION_COLUMN = normalizeColumn("규제지역");
+const UPDATED_DATE_COLUMN = normalizeColumn("최근수정일");
 const MONEY_STEP_MANWON = 1_000;
 const MANWON_PER_EOK = 10_000;
+
+function displayCellValue(row, col) {
+  const value = row[col.index] ?? "";
+  if (col.normalized !== UPDATED_DATE_COLUMN) return value;
+  return String(value).match(/^\d{4}-\d{2}-\d{2}(?=[ T]|$)/)?.[0] ?? value;
+}
 
 Vue.createApp({
   data() {
@@ -61,8 +68,7 @@ Vue.createApp({
           numeric: NUMERIC_FILTER_COLUMNS.has(col.normalized)
         }));
 
-      const recentKey = normalizeColumn("최근수정일");
-      const recentIndex = columns.findIndex((col) => col.normalized === recentKey);
+      const recentIndex = columns.findIndex((col) => col.normalized === UPDATED_DATE_COLUMN);
       if (recentIndex > 0) {
         const [recentCol] = columns.splice(recentIndex, 1);
         columns.unshift(recentCol);
@@ -123,7 +129,7 @@ Vue.createApp({
         const bucket = new Map();
         const counts = new Map();
         for (const row of this.sortedRows) {
-          const cell = (row[col.index] ?? "").toString().trim();
+          const cell = displayCellValue(row, col).toString().trim();
           const label = cell || "(빈값)";
           if (!bucket.has(cell)) bucket.set(cell, label);
           if (this.rowMatchesFiltersForOptions(row, key)) {
@@ -157,7 +163,7 @@ Vue.createApp({
           const key = col.normalized;
           const selected = this.filters[key];
           if (!selected) continue;
-          const cell = (row[col.index] ?? "").toString().trim();
+          const cell = displayCellValue(row, col).toString().trim();
           if (!selected.includes(cell)) return false;
         }
 
@@ -194,7 +200,7 @@ Vue.createApp({
     },
     visibleRows() {
       return this.finalRows.map((row) =>
-        this.visibleColumns.map((col) => row[col.index] ?? "")
+        this.visibleColumns.map((col) => displayCellValue(row, col))
       );
     },
     topRegion() {
@@ -257,9 +263,7 @@ Vue.createApp({
         { label: "매매가", colName: "매매가" },
         { label: "전세가", colName: "전세가" },
         { label: "전세가율", colName: "전세가율" },
-        { label: "투자금(매-전)", colName: "투자금(매-전)" },
-        { label: "투자금(대출60%)", colName: "투자금(대출60%)" },
-        { label: "투자금(대출40%)", colName: "투자금(대출40%)" }
+        { label: "투자금(매-전)", colName: "투자금(매-전)" }
       ];
       return chipDefs.map(({ label, colName }) => {
         const col = this.visibleColumns.find(c => c.normalized === normalizeColumn(colName));
@@ -319,7 +323,7 @@ Vue.createApp({
         if (key === excludeKey) continue;
         const selected = this.filters[key];
         if (!selected) continue;
-        const cell = (row[col.index] ?? "").toString().trim();
+        const cell = displayCellValue(row, col).toString().trim();
         if (!selected.includes(cell)) return false;
       }
 
@@ -406,9 +410,7 @@ Vue.createApp({
         "매매가",
         "전세가",
         "전세가율",
-        "투자금(매-전)",
-        "투자금(대출60%)",
-        "투자금(대출40%)"
+        "투자금(매-전)"
       ].map(normalizeColumn).includes(col.normalized);
     },
     rangeConfigFor(col) {
@@ -425,9 +427,7 @@ Vue.createApp({
       if (
         normalized === normalizeColumn("매매가") ||
         normalized === normalizeColumn("전세가") ||
-        normalized === normalizeColumn("투자금(매-전)") ||
-        normalized === normalizeColumn("투자금(대출60%)") ||
-        normalized === normalizeColumn("투자금(대출40%)")
+        normalized === normalizeColumn("투자금(매-전)")
       ) {
         return {
           unit: "억",
@@ -704,8 +704,7 @@ Vue.createApp({
       if (
         normalized === normalizeColumn("세대수") ||
         normalized === normalizeColumn("공급평형") ||
-        normalized === normalizeColumn("전용면적") ||
-        normalized === normalizeColumn("전세갯수")
+        normalized === normalizeColumn("전용면적")
       ) {
         const width = isCompact ? (isTiny ? "90px" : "100px") : "115px";
         return { width, minWidth: width };
@@ -720,9 +719,7 @@ Vue.createApp({
       }
       if (
         normalized === normalizeColumn("투자금") ||
-        normalized === normalizeColumn("투자금(매-전)") ||
-        normalized === normalizeColumn("투자금(대출60%)") ||
-        normalized === normalizeColumn("투자금(대출40%)")
+        normalized === normalizeColumn("투자금(매-전)")
       ) {
         const width = isCompact ? (isTiny ? "95px" : "105px") : "125px";
         return { width, minWidth: width };
@@ -769,12 +766,10 @@ Vue.createApp({
       if (n === "준공년월" || n === "공급평형" || n === "공급평형" ) return "cell-center";
       if (n === "전용면적") return "cell-center";
       if (n === "세대수") return "cell-right";
-      if (n === "전세갯수") return "cell-count";
       if (n === "매매가") return "cell-sale cell-right";
       if (n === "전세가") return "cell-jeonse cell-right";
       if (n === "전세가율") return "cell-rate";
       if (n === "투자금(매-전)") return "cell-gap cell-right";
-      if (n === "투자금(대출60%)" || n === "투자금(대출40%)") return "cell-invest cell-right";
       return "";
     },
     exportXlsx() {
@@ -835,11 +830,6 @@ Vue.createApp({
         return padded;
       });
 
-      const computedNames = [
-        "투자금(대출60%)",
-        "투자금(대출40%)"
-      ];
-      const computedNormalized = computedNames.map(normalizeColumn);
       const headerRow = this.rawRows[1] || [];
       if (!headerRow.some((name) => normalizeColumn(name) === normalizeColumn("단지접근키"))) {
         throw new Error("summary CSV header missing");
@@ -851,32 +841,18 @@ Vue.createApp({
           if (row[regulationIndex] === "X") row[regulationIndex] = "비규제";
         }
       }
-      const saleIndex = headerRow.findIndex(
-        (name) => normalizeColumn(name) === normalizeColumn("매매가")
-      );
       const investIndex = headerRow.findIndex(
         (name) => normalizeColumn(name) === normalizeColumn("투자금")
       );
       if (investIndex >= 0) {
         headerRow[investIndex] = "투자금(매-전)";
-        const insertAt = investIndex + 1;
-        headerRow.splice(insertAt, 0, ...computedNames);
-        if (this.rawRows[0]) {
-          this.rawRows[0].splice(insertAt, 0, "", "");
-        }
-        for (const row of this.rawRows.slice(2)) {
-          const saleValue = saleIndex >= 0 ? parseNumber(row[saleIndex]) : null;
-          const loan60 = saleValue === null ? "" : Math.round(saleValue * 0.4);
-          const loan40 = saleValue === null ? "" : Math.round(saleValue * 0.6);
-          row.splice(insertAt, 0, loan60, loan40);
-        }
       }
 
       const keyIndex = headerRow.findIndex(
         (name) => normalizeColumn(name) === normalizeColumn("단지접근키")
       );
       if (keyIndex >= 0) {
-        const updatedAtIndex = headerRow.findIndex((name) => normalizeColumn(name) === normalizeColumn("최근수정일"));
+        const updatedAtIndex = headerRow.findIndex((name) => normalizeColumn(name) === UPDATED_DATE_COLUMN);
         const infoIndexes = headerRow
           .map((name, index) => ({
             index,
@@ -886,8 +862,7 @@ Vue.createApp({
           .filter(
             (col) =>
               (col.group === "단지정보" || col.group === "시세") &&
-            !HIDDEN_COLUMNS.has(col.normalized) && !OPTIONAL_COLUMNS.has(col.normalized) &&
-              !computedNormalized.includes(col.normalized)
+              !HIDDEN_COLUMNS.has(col.normalized) && !OPTIONAL_COLUMNS.has(col.normalized)
           )
           .map((col) => col.index);
 
