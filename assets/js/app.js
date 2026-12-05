@@ -19,6 +19,7 @@ const NUMERIC_FILTER_OPTIONS = [
 ];
 const REGULATION_COLUMN = normalizeColumn("규제지역");
 const UPDATED_DATE_COLUMN = normalizeColumn("최근수정일");
+const SEARCH_COLUMNS = new Set(["단지명", "지역구", "생활권(동)"].map(normalizeColumn));
 const MONEY_STEP_MANWON = 1_000;
 const MANWON_PER_EOK = 10_000;
 
@@ -35,6 +36,8 @@ Vue.createApp({
       statusMessage: "데이터를 불러오는 중입니다...",
       filters: {},
       numericFilters: {},
+      searchQuery: "",
+      mobileSearchOpen: false,
       numericFilterOptions: NUMERIC_FILTER_OPTIONS,
       viewportWidth: typeof window !== "undefined" ? window.innerWidth : 1024,
       openFilterKey: null,
@@ -183,8 +186,25 @@ Vue.createApp({
         return true;
       });
     },
+    searchTerms() {
+      return this.searchQuery.toLowerCase().split(/\s+/).filter(Boolean);
+    },
+    searchColumnIndexes() {
+      return this.visibleColumns
+        .filter((col) => SEARCH_COLUMNS.has(col.normalized))
+        .map((col) => col.index);
+    },
+    emptyResultMessage() {
+      return this.searchTerms.length ? "검색 결과가 없습니다." : "필터 결과가 없습니다.";
+    },
     finalRows() {
-      const rows = this.filteredRows.slice();
+      const terms = this.searchTerms;
+      const rows = terms.length ? this.filteredRows.filter((row) => {
+        const values = this.searchColumnIndexes.map((index) =>
+          String(row[index] ?? "").toLowerCase().replace(/\s+/g, "")
+        );
+        return terms.every((term) => values.some((value) => value.includes(term)));
+      }) : this.filteredRows.slice();
       if (this.sortKey === null) return rows;
       const dir = this.sortDir === "asc" ? 1 : -1;
       return rows.sort((a, b) => {
@@ -242,7 +262,7 @@ Vue.createApp({
       return avg.toFixed(1) + "억";
     },
     hasAnyFilter() {
-      if (this.hideEmptyRows) return true;
+      if (this.hideEmptyRows || this.searchTerms.length) return true;
       if (Object.keys(this.filters).length > 0) return true;
       return Object.values(this.numericFilters).some(rows =>
         rows.some(r => r.op && (r.value || "").toString().trim())
@@ -734,9 +754,20 @@ Vue.createApp({
       this.viewportWidth = window.innerWidth;
       this.repositionOpenFilterMenu();
     },
+    openMobileSearch() {
+      this.dismissFilterMenu();
+      this.mobileSearchOpen = true;
+      this.$nextTick(() => this.$refs.mobileSearchInput?.focus());
+    },
+    closeMobileSearch() {
+      this.searchQuery = "";
+      this.mobileSearchOpen = false;
+      this.$nextTick(() => this.$refs.mobileSearchButton?.focus());
+    },
     resetFilters() {
       this.filters = {};
       this.numericFilters = {};
+      this.searchQuery = "";
       this.dismissFilterMenu();
     },
     resetAll() {

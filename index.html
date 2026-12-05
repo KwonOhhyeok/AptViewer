@@ -140,10 +140,14 @@
 
   <!-- ── Desktop Top Bar ─────────────────────────────────────── -->
   <header class="hidden md:flex fixed top-0 right-0 left-64 h-16 items-center justify-between px-8 bg-white/70 backdrop-blur-lg border-b border-slate-100 z-40">
-    <div class="flex items-center bg-slate-50 px-4 py-2 rounded-full w-96 border border-slate-100">
-      <span class="material-symbols-outlined text-slate-400 mr-2" style="font-size:20px;">search</span>
-      <input class="bg-transparent text-sm w-full outline-none placeholder:text-slate-400" placeholder="지역, 아파트명 또는 지하철역 검색" type="text"/>
-    </div>
+    <form role="search" class="flex items-center bg-slate-50 px-4 py-2 rounded-full w-96 border border-slate-100 focus-within:border-primary" @submit.prevent>
+      <button type="button" class="flex items-center text-primary mr-2" aria-label="아파트 검색" @click="$refs.desktopSearchInput.focus()">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">search</span>
+      </button>
+      <input ref="desktopSearchInput" v-model="searchQuery" type="search" aria-label="현재 목록에서 아파트 검색"
+        class="bg-transparent text-sm w-full outline-none placeholder:text-slate-400" placeholder="아파트명 또는 지역 검색"
+        @keydown.esc.prevent="searchQuery = ''"/>
+    </form>
     <div class="flex items-center gap-4">
       <button class="p-2 text-slate-500 hover:bg-slate-50 rounded-full transition-colors relative">
         <span class="material-symbols-outlined">notifications</span>
@@ -161,8 +165,18 @@
 
   <!-- ── Mobile Top Bar ─────────────────────────────────────── -->
   <header class="md:hidden fixed top-0 left-0 w-full z-50 bg-white/80 backdrop-blur-xl border-b border-slate-100 flex justify-between items-center px-5 h-16 shadow-sm">
-    <div class="flex items-center gap-3">
-      <span class="material-symbols-outlined text-primary">search</span>
+    <form v-if="mobileSearchOpen || searchQuery" role="search" class="flex items-center gap-2 flex-1 min-w-0 mr-3" @submit.prevent>
+      <input ref="mobileSearchInput" v-model="searchQuery" type="search" aria-label="현재 목록에서 아파트 검색"
+        class="min-w-0 flex-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-base outline-none focus:border-primary"
+        placeholder="아파트명 또는 지역 검색" @keydown.esc.prevent="closeMobileSearch"/>
+      <button type="button" class="grid size-10 shrink-0 place-items-center rounded-full text-primary" aria-label="검색 닫기" @click="closeMobileSearch">
+        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+      </button>
+    </form>
+    <div v-else class="flex items-center gap-3">
+      <button ref="mobileSearchButton" type="button" class="grid size-10 -ml-2 place-items-center rounded-full text-primary" aria-label="아파트 검색" @click="openMobileSearch">
+        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+      </button>
       <h1 class="font-black text-lg tracking-tight text-primary">Urban Pulse</h1>
     </div>
     <div class="flex items-center">
@@ -347,7 +361,7 @@
                 <td v-for="(cell, cellIdx) in row" :key="cellIdx" :class="tdClass(visibleColumns[cellIdx])">{{ cell }}</td>
               </tr>
               <tr v-if="!visibleRows.length" class="empty-result-row">
-                <td :colspan="visibleColumns.length">필터 결과가 없습니다.</td>
+                <td :colspan="visibleColumns.length">{{ emptyResultMessage }}</td>
               </tr>
             </tbody>
           </table>
@@ -590,7 +604,7 @@
               <td v-for="(cell, cellIdx) in row" :key="cellIdx" :class="tdClass(visibleColumns[cellIdx])">{{ cell }}</td>
             </tr>
             <tr v-if="!visibleRows.length" class="empty-result-row">
-              <td :colspan="visibleColumns.length">필터 결과가 없습니다.</td>
+              <td :colspan="visibleColumns.length">{{ emptyResultMessage }}</td>
             </tr>
           </tbody>
         </table>
@@ -648,7 +662,7 @@
     </div>
     <div v-else-if="mobileViewMode !== 'table'" class="py-16 text-center text-slate-400 text-sm">
       <span class="material-symbols-outlined" style="font-size:40px; display:block; margin-bottom:12px; color:#c9c4d7;">hourglass_empty</span>
-      <p>{{ tableRows.length ? '필터 결과가 없습니다.' : '데이터를 불러오는 중...' }}</p>
+      <p>{{ tableRows.length ? emptyResultMessage : '데이터를 불러오는 중...' }}</p>
     </div>
 
   </main>
