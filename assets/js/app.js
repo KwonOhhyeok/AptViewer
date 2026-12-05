@@ -18,6 +18,8 @@ const NUMERIC_FILTER_OPTIONS = [
   { label: "작거나 같음", value: "lte" }
 ];
 const REGULATION_COLUMN = normalizeColumn("규제지역");
+const MONEY_STEP_MANWON = 1_000;
+const MANWON_PER_EOK = 10_000;
 
 Vue.createApp({
   data() {
@@ -419,7 +421,13 @@ Vue.createApp({
         normalized === normalizeColumn("투자금(대출60%)") ||
         normalized === normalizeColumn("투자금(대출40%)")
       ) {
-        return { unit: "억", step: 0.1, min: 0, defaultMax: 30, roundTo: 5 };
+        return {
+          unit: "억",
+          step: MONEY_STEP_MANWON,
+          min: 0,
+          defaultMax: 30 * MANWON_PER_EOK,
+          roundTo: 4 * MONEY_STEP_MANWON
+        };
       }
       return { unit: "평", step: 1, min: 0, defaultMax: 80, roundTo: 10 };
     },
@@ -440,7 +448,8 @@ Vue.createApp({
     },
     formatRangeValue(col, value) {
       const config = this.rangeConfigFor(col);
-      const rounded = Number.isInteger(value) ? value : Number(value).toFixed(1);
+      const displayed = config.unit === "억" ? value / MANWON_PER_EOK : value;
+      const rounded = Number.isInteger(displayed) ? displayed : displayed.toFixed(1);
       return `${rounded}${config.unit}`;
     },
     rangeFilterValue(col, index) {
@@ -448,7 +457,10 @@ Vue.createApp({
       const state = this.numericFilterState(col);
       const parsed = parseNumber(state[index]?.value);
       if (parsed === null) return index === 0 ? bounds.min : bounds.max;
-      return Math.min(bounds.max, Math.max(bounds.min, parsed));
+      const bounded = Math.min(bounds.max, Math.max(bounds.min, parsed));
+      return this.rangeConfigFor(col).unit === "억"
+        ? Math.round(bounded / MONEY_STEP_MANWON) * MONEY_STEP_MANWON
+        : bounded;
     },
     rangeFillStyle(col) {
       const bounds = this.rangeBoundsFor(col);
