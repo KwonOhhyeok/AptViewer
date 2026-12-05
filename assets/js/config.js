@@ -17,6 +17,8 @@ window.AptViewerConfig = (() => {
     ].map(normalizeColumn)
   );
 
+  const OPTIONAL_COLUMNS = new Set(["전세갯수", "규제지역"].map(normalizeColumn));
+
   const NUMERIC_FILTER_COLUMNS = new Set(
     [
       "세대수",
@@ -49,7 +51,8 @@ window.AptViewerConfig = (() => {
         "공급 평형",
         "전용면적",
         "전용 면적",
-        "구조"
+        "구조",
+        "규제지역"
       ]
     },
     { title: "전고점 정보", columns: ["전고점", "전고점 시기", "전고점시기"] },
@@ -97,6 +100,7 @@ window.AptViewerConfig = (() => {
     REGION_IDX,
     normalizeColumn,
     HIDDEN_COLUMNS,
+    OPTIONAL_COLUMNS,
     NUMERIC_FILTER_COLUMNS,
     COLUMN_GROUPS,
     getGroupTitle,

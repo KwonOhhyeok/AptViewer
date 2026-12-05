@@ -175,12 +175,12 @@
     <div class="pt-24 px-8 pb-12">
 
       <!-- Page Header -->
-      <div class="mb-8 flex justify-between items-end">
+      <div class="mb-8 flex flex-wrap justify-between items-end gap-4">
         <div>
           <h1 class="text-[32px] font-bold tracking-tight text-on-surface leading-tight">아파트 시세 분석</h1>
           <p class="text-slate-500 mt-1">실시간 거래 데이터 기반 서울·수도권 시장 현황</p>
         </div>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
           <button
             class="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors border"
             :class="hideEmptyRows ? 'bg-primary-fixed text-primary border-primary-fixed-dim' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'"
@@ -189,6 +189,16 @@
           >
             빈 값 제거
           </button>
+          <button
+            v-if="regulationColumn"
+            type="button"
+            class="px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap border transition-colors"
+            :class="isFilterActive(regulationColumn) ? 'bg-primary-fixed text-primary border-primary-fixed-dim' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'"
+            :data-chip-col-index="regulationColumn.index"
+            :aria-expanded="openFilterSource === 'chip' && openFilterKey === regulationColumn.index"
+            aria-controls="chip-filter-menu"
+            @click.stop="toggleFilterMenu(regulationColumn, $event, 'chip')"
+          >규제여부</button>
           <button
             class="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-semibold hover:bg-slate-50 transition-colors"
             @click="resetFilters"
@@ -477,95 +487,15 @@
       <button
         v-for="chip in filterChips"
         :key="chip.name"
+        type="button"
         class="px-4 py-2 rounded-full font-bold text-xs whitespace-nowrap active:scale-95 transition-all border"
         :class="chip.col && isFilterActive(chip.col) ? 'bg-primary-fixed border-primary text-primary' : 'bg-white border-outline-variant text-on-surface-variant'"
+        :data-chip-col-index="chip.col.index"
+        :aria-expanded="openFilterSource === 'chip' && openFilterKey === chip.col.index"
+        aria-controls="chip-filter-menu"
         @click.stop="openChipFilter(chip, $event)"
       >{{ chip.name }}</button>
     </div>
-    <div
-      v-if="openFilterSource === 'chip' && openFilterColumn"
-      class="filter-menu mobile-chip-filter is-open"
-      :style="filterMenuStyle"
-      @click.stop
-    >
-      <template v-if="isRangeSliderColumn(openFilterColumn)">
-        <div class="range-filter">
-          <div class="range-values">
-            <span>{{ formatRangeValue(openFilterColumn, rangeFilterValue(openFilterColumn, 0)) }}</span>
-            <span>{{ formatRangeValue(openFilterColumn, rangeFilterValue(openFilterColumn, 1)) }}</span>
-          </div>
-          <div class="range-slider">
-            <div class="range-track"></div>
-            <div class="range-fill" :style="rangeFillStyle(openFilterColumn)"></div>
-            <input
-              type="range"
-              :min="rangeBoundsFor(openFilterColumn).min"
-              :max="rangeBoundsFor(openFilterColumn).max"
-              :step="rangeBoundsFor(openFilterColumn).step"
-              :value="rangeFilterValue(openFilterColumn, 0)"
-              @input="handleRangeFilterInput(openFilterColumn, 0, $event)"
-            />
-            <input
-              type="range"
-              :min="rangeBoundsFor(openFilterColumn).min"
-              :max="rangeBoundsFor(openFilterColumn).max"
-              :step="rangeBoundsFor(openFilterColumn).step"
-              :value="rangeFilterValue(openFilterColumn, 1)"
-              @input="handleRangeFilterInput(openFilterColumn, 1, $event)"
-            />
-          </div>
-          <div class="range-marks">
-            <span v-for="mark in rangeBoundsFor(openFilterColumn).marks" :key="mark">{{ formatRangeValue(openFilterColumn, mark) }}</span>
-          </div>
-        </div>
-        <div class="numeric-actions">
-          <button class="numeric-clear-btn" type="button" @click="clearNumericFilters(openFilterColumn)">필터 해제</button>
-        </div>
-      </template>
-      <template v-else>
-        <template v-if="openFilterColumn.numeric">
-          <div class="numeric-filter">
-            <div class="numeric-row">
-              <select class="numeric-select" :value="numericFilterState(openFilterColumn)[0].op" @change="handleNumericOpChange(openFilterColumn, 0, $event)">
-                <option v-for="option in numericFilterOptions" :key="option.value || 'chip-default'" :value="option.value">{{ option.label }}</option>
-              </select>
-              <input class="numeric-input" type="text" inputmode="decimal" placeholder="값 입력" :value="numericFilterState(openFilterColumn)[0].value" @input="handleNumericValueInput(openFilterColumn, 0, $event)" />
-            </div>
-            <div v-if="showSecondNumericRow(openFilterColumn)" class="numeric-row">
-              <select class="numeric-select" :value="numericFilterState(openFilterColumn)[1].op" @change="handleNumericOpChange(openFilterColumn, 1, $event)">
-                <option v-for="option in numericFilterOptions" :key="option.value || 'chip-default-2'" :value="option.value">{{ option.label }}</option>
-              </select>
-              <input class="numeric-input" type="text" inputmode="decimal" placeholder="값 입력" :value="numericFilterState(openFilterColumn)[1].value" @input="handleNumericValueInput(openFilterColumn, 1, $event)" />
-            </div>
-          </div>
-          <div class="numeric-actions">
-            <button class="numeric-clear-btn" type="button" @click="clearNumericFilters(openFilterColumn)">필터 해제</button>
-          </div>
-          <div class="filter-divider"></div>
-        </template>
-        <label class="filter-item">
-          <input type="checkbox" :checked="isAllSelected(openFilterColumn)" @change="toggleAll(openFilterColumn, $event)" />
-          <span>전체</span>
-        </label>
-        <div class="filter-divider"></div>
-        <label
-          v-for="item in filterOptionsFor(openFilterColumn)"
-          :key="item.value"
-          class="filter-item"
-          :class="{ unavailable: !item.available }"
-        >
-          <input
-            type="checkbox"
-            :checked="isValueChecked(openFilterColumn, item.value)"
-            :disabled="isOptionDisabled(openFilterColumn, item)"
-            @change="toggleValue(openFilterColumn, item.value)"
-          />
-          <span class="filter-label">{{ item.label }}</span>
-          <span class="filter-count">{{ item.count.toLocaleString() }}건</span>
-        </label>
-      </template>
-    </div>
-
     <!-- Mobile View Switch -->
     <div class="mb-4 flex items-center justify-between gap-3">
       <span class="text-xs font-bold text-outline">보기 방식</span>
@@ -718,6 +648,91 @@
     </div>
 
   </main>
+
+  <div
+    v-if="openFilterSource === 'chip' && openFilterColumn"
+    id="chip-filter-menu"
+    class="filter-menu chip-filter is-open"
+    :style="filterMenuStyle"
+    @click.stop
+  >
+    <template v-if="isRangeSliderColumn(openFilterColumn)">
+      <div class="range-filter">
+        <div class="range-values">
+          <span>{{ formatRangeValue(openFilterColumn, rangeFilterValue(openFilterColumn, 0)) }}</span>
+          <span>{{ formatRangeValue(openFilterColumn, rangeFilterValue(openFilterColumn, 1)) }}</span>
+        </div>
+        <div class="range-slider">
+          <div class="range-track"></div>
+          <div class="range-fill" :style="rangeFillStyle(openFilterColumn)"></div>
+          <input
+            type="range"
+            :min="rangeBoundsFor(openFilterColumn).min"
+            :max="rangeBoundsFor(openFilterColumn).max"
+            :step="rangeBoundsFor(openFilterColumn).step"
+            :value="rangeFilterValue(openFilterColumn, 0)"
+            @input="handleRangeFilterInput(openFilterColumn, 0, $event)"
+          />
+          <input
+            type="range"
+            :min="rangeBoundsFor(openFilterColumn).min"
+            :max="rangeBoundsFor(openFilterColumn).max"
+            :step="rangeBoundsFor(openFilterColumn).step"
+            :value="rangeFilterValue(openFilterColumn, 1)"
+            @input="handleRangeFilterInput(openFilterColumn, 1, $event)"
+          />
+        </div>
+        <div class="range-marks">
+          <span v-for="mark in rangeBoundsFor(openFilterColumn).marks" :key="mark">{{ formatRangeValue(openFilterColumn, mark) }}</span>
+        </div>
+      </div>
+      <div class="numeric-actions">
+        <button class="numeric-clear-btn" type="button" @click="clearNumericFilters(openFilterColumn)">필터 해제</button>
+      </div>
+    </template>
+    <template v-else>
+      <template v-if="openFilterColumn.numeric">
+        <div class="numeric-filter">
+          <div class="numeric-row">
+            <select class="numeric-select" :value="numericFilterState(openFilterColumn)[0].op" @change="handleNumericOpChange(openFilterColumn, 0, $event)">
+              <option v-for="option in numericFilterOptions" :key="option.value || 'chip-default'" :value="option.value">{{ option.label }}</option>
+            </select>
+            <input class="numeric-input" type="text" inputmode="decimal" placeholder="값 입력" :value="numericFilterState(openFilterColumn)[0].value" @input="handleNumericValueInput(openFilterColumn, 0, $event)" />
+          </div>
+          <div v-if="showSecondNumericRow(openFilterColumn)" class="numeric-row">
+            <select class="numeric-select" :value="numericFilterState(openFilterColumn)[1].op" @change="handleNumericOpChange(openFilterColumn, 1, $event)">
+              <option v-for="option in numericFilterOptions" :key="option.value || 'chip-default-2'" :value="option.value">{{ option.label }}</option>
+            </select>
+            <input class="numeric-input" type="text" inputmode="decimal" placeholder="값 입력" :value="numericFilterState(openFilterColumn)[1].value" @input="handleNumericValueInput(openFilterColumn, 1, $event)" />
+          </div>
+        </div>
+        <div class="numeric-actions">
+          <button class="numeric-clear-btn" type="button" @click="clearNumericFilters(openFilterColumn)">필터 해제</button>
+        </div>
+        <div class="filter-divider"></div>
+      </template>
+      <label class="filter-item">
+        <input type="checkbox" :checked="isAllSelected(openFilterColumn)" @change="toggleAll(openFilterColumn, $event)" />
+        <span>전체</span>
+      </label>
+      <div class="filter-divider"></div>
+      <label
+        v-for="item in filterOptionsFor(openFilterColumn)"
+        :key="item.value"
+        class="filter-item"
+        :class="{ unavailable: !item.available }"
+      >
+        <input
+          type="checkbox"
+          :checked="isValueChecked(openFilterColumn, item.value)"
+          :disabled="isOptionDisabled(openFilterColumn, item)"
+          @change="toggleValue(openFilterColumn, item.value)"
+        />
+        <span class="filter-label">{{ item.label }}</span>
+        <span class="filter-count">{{ item.count.toLocaleString() }}건</span>
+      </label>
+    </template>
+  </div>
 
   <!-- ── Mobile Bottom Nav ───────────────────────────────────── -->
   <nav class="md:hidden fixed bottom-0 left-0 w-full flex justify-around items-center px-4 pt-3 pb-6 bg-white/90 backdrop-blur-2xl z-50 border-t border-slate-100" style="border-radius:24px 24px 0 0; box-shadow:0 -10px 30px rgba(0,0,0,0.04);">

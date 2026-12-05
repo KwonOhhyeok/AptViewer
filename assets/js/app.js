@@ -2,6 +2,7 @@ const {
   REGION_IDX,
   normalizeColumn,
   HIDDEN_COLUMNS,
+  OPTIONAL_COLUMNS,
   NUMERIC_FILTER_COLUMNS,
   COLUMN_GROUPS,
   getGroupTitle,
@@ -16,6 +17,7 @@ const NUMERIC_FILTER_OPTIONS = [
   { label: "크거나 같음", value: "gte" },
   { label: "작거나 같음", value: "lte" }
 ];
+const REGULATION_COLUMN = normalizeColumn("규제지역");
 
 Vue.createApp({
   data() {
@@ -145,7 +147,7 @@ Vue.createApp({
         if (this.hideEmptyRows) {
           const hasEmpty = this.visibleColumns.some((col) => {
             const cell = (row[col.index] ?? "").toString().trim();
-            return cell.length === 0 && col.normalized !== normalizeColumn("전세갯수");
+            return cell.length === 0 && !OPTIONAL_COLUMNS.has(col.normalized);
           });
           if (hasEmpty) return false;
         }
@@ -238,8 +240,12 @@ Vue.createApp({
         rows.some(r => r.op && (r.value || "").toString().trim())
       );
     },
+    regulationColumn() {
+      return this.visibleColumns.find((col) => col.normalized === REGULATION_COLUMN);
+    },
     filterChips() {
       const chipDefs = [
+        { label: "규제여부", colName: "규제지역" },
         { label: "지역구", colName: "지역구" },
         { label: "생활권", colName: "생활권(동)" },
         { label: "준공년월", colName: "준공년월" },
@@ -293,7 +299,7 @@ Vue.createApp({
       if (this.hideEmptyRows) {
         const hasEmpty = this.visibleColumns.some((col) => {
           const cell = (row[col.index] ?? "").toString().trim();
-          return cell.length === 0 && col.normalized !== normalizeColumn("전세갯수");
+          return cell.length === 0 && !OPTIONAL_COLUMNS.has(col.normalized);
         });
         if (hasEmpty) return false;
       }
@@ -560,8 +566,7 @@ Vue.createApp({
       const nextKey = this.openFilterKey === col.index && this.openFilterSource === source ? null : col.index;
       this.openFilterKey = nextKey;
       if (nextKey === null) {
-        this.openFilterSource = null;
-        this.filterMenuStyle = {};
+        this.dismissFilterMenu();
         return;
       }
       this.openFilterSource = source;
@@ -577,15 +582,24 @@ Vue.createApp({
       this.adjustFilterMenuPosition(col);
     },
     adjustFilterMenuPosition(col, event) {
+      const trigger = event?.currentTarget;
       this.$nextTick(() => {
         const root =
           this.$el && typeof this.$el.querySelector === "function" ? this.$el : document;
-        const menu = root.querySelector(".filter-menu.is-open");
+        const menu = [...root.querySelectorAll(".filter-menu.is-open")].find((element) =>
+          element.getClientRects().length
+        );
         if (!menu) return;
-        const anchor =
-          event?.currentTarget ||
-          root.querySelector(`th[data-col-index="${col.index}"] .col-title`);
-        if (!anchor) return;
+        const source = this.openFilterSource;
+        const selector = source === "chip"
+          ? `[data-chip-col-index="${col.index}"]`
+          : `th[data-col-index="${col.index}"] .col-title`;
+        const anchor = trigger?.getClientRects().length ? trigger :
+          [...root.querySelectorAll(selector)].find((element) => element.getClientRects().length);
+        if (!anchor) {
+          if (source === "chip") this.dismissFilterMenu();
+          return;
+        }
 
         const anchorRect = anchor.getBoundingClientRect();
         const padding = 8;
@@ -597,6 +611,7 @@ Vue.createApp({
         };
 
         requestAnimationFrame(() => {
+          if (!menu.isConnected || this.openFilterKey !== col.index || this.openFilterSource !== source) return;
           const rect = menu.getBoundingClientRect();
           if (rect.right > window.innerWidth - padding) {
             left -= rect.right - (window.innerWidth - padding);
@@ -629,11 +644,14 @@ Vue.createApp({
         this.sortDir = "desc";
       }
     },
+    dismissFilterMenu() {
+      this.openFilterKey = null;
+      this.openFilterSource = null;
+      this.filterMenuStyle = {};
+    },
     closeFilterMenu(event) {
       if (!this.$el.contains(event.target)) {
-        this.openFilterKey = null;
-        this.openFilterSource = null;
-        this.filterMenuStyle = {};
+        this.dismissFilterMenu();
       }
     },
     sortIcon(col) {
@@ -702,9 +720,7 @@ Vue.createApp({
     resetFilters() {
       this.filters = {};
       this.numericFilters = {};
-      this.openFilterKey = null;
-      this.openFilterSource = null;
-      this.filterMenuStyle = {};
+      this.dismissFilterMenu();
     },
     resetAll() {
       this.resetFilters();
@@ -722,9 +738,7 @@ Vue.createApp({
         return;
       }
       this.mobileViewMode = mode;
-      this.openFilterKey = null;
-      this.openFilterSource = null;
-      this.filterMenuStyle = {};
+      this.dismissFilterMenu();
     },
     tdClass(col) {
       if (!col) return "";
@@ -808,6 +822,13 @@ Vue.createApp({
       ];
       const computedNormalized = computedNames.map(normalizeColumn);
       const headerRow = this.rawRows[1] || [];
+      const regulationIndex = headerRow.findIndex((name) => normalizeColumn(name) === REGULATION_COLUMN);
+      if (regulationIndex >= 0) {
+        for (const row of this.rawRows.slice(2)) {
+          if (row[regulationIndex] === "O") row[regulationIndex] = "규제";
+          if (row[regulationIndex] === "X") row[regulationIndex] = "비규제";
+        }
+      }
       const saleIndex = headerRow.findIndex(
         (name) => normalizeColumn(name) === normalizeColumn("매매가")
       );
@@ -842,7 +863,7 @@ Vue.createApp({
           .filter(
             (col) =>
               (col.group === "단지정보" || col.group === "시세") &&
-              !HIDDEN_COLUMNS.has(col.normalized) &&
+              !HIDDEN_COLUMNS.has(col.normalized) && col.normalized !== REGULATION_COLUMN &&
               !computedNormalized.includes(col.normalized)
           )
           .map((col) => col.index);

@@ -321,8 +321,10 @@ td.cell-right    { text-align: right; }
 }
 
 /* ── Range filter ───────────────────────────────────────────── */
-.mobile-chip-filter {
-  min-width: min(360px, calc(100vw - 24px));
+@media (max-width: 767px) {
+  .chip-filter {
+    min-width: min(360px, calc(100vw - 24px));
+  }
 }
 
 .range-filter {
