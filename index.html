@@ -1,0 +1,813 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Urban Pulse - 부동산 데이터 분석</title>
+  <link rel="icon" href="assets/img/aptviewer.png" type="image/png" />
+  <meta property="og:title" content="아파트 시세 분석" />
+  <meta property="og:description" content="아파트 시세 summary 시트 뷰어" />
+  <meta property="og:image" content="https://land.vivleap.com/assets/img/aptviewer.png" />
+  <meta property="og:image:alt" content="AptViewer 썸네일" />
+  <!-- 애드센스에서 발급한 ca-pub- 게시자 ID를 입력하세요. -->
+  <meta name="google-adsense-account" content="" />
+  <script>
+    (() => {
+      const publisherId = document.querySelector('meta[name="google-adsense-account"]').content;
+      if (!/^ca-pub-\d{16}$/.test(publisherId) || matchMedia("(min-width: 768px)").matches) return;
+
+      const adScript = document.createElement("script");
+      adScript.async = true;
+      adScript.crossOrigin = "anonymous";
+      adScript.dataset.overlays = "collapsed-bottom";
+      adScript.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${publisherId}`;
+      document.head.append(adScript);
+    })();
+  </script>
+
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Inter:wght@600;700&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+
+  <script>
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "on-secondary":               "#ffffff",
+            "secondary-fixed":            "#c3f400",
+            "surface-container-high":     "#eae7e8",
+            "surface-container-lowest":   "#ffffff",
+            "surface-container":          "#f0edee",
+            "on-background":              "#1b1b1c",
+            "on-primary-fixed-variant":   "#4723be",
+            "inverse-surface":            "#303031",
+            "on-secondary-container":     "#546b00",
+            "on-tertiary-container":      "#00efcf",
+            "inverse-on-surface":         "#f3f0f1",
+            "on-error":                   "#ffffff",
+            "on-tertiary":                "#ffffff",
+            "surface-bright":             "#fcf8f9",
+            "background":                 "#fcf8f9",
+            "surface-tint":               "#6042d6",
+            "surface-dim":                "#dcd9da",
+            "on-tertiary-fixed-variant":  "#005144",
+            "tertiary-container":         "#006859",
+            "on-error-container":         "#93000a",
+            "on-surface-variant":         "#484554",
+            "on-secondary-fixed":         "#161e00",
+            "error":                      "#ba1a1a",
+            "primary-container":          "#5d3fd3",
+            "outline-variant":            "#c9c4d7",
+            "on-primary-container":       "#d8ceff",
+            "secondary-fixed-dim":        "#abd600",
+            "tertiary-fixed-dim":         "#00dfc1",
+            "primary":                    "#451ebb",
+            "secondary":                  "#506600",
+            "surface-container-highest":  "#e5e2e3",
+            "on-tertiary-fixed":          "#00201a",
+            "surface-variant":            "#e5e2e3",
+            "surface-container-low":      "#f6f3f4",
+            "primary-fixed-dim":          "#cabeff",
+            "on-primary-fixed":           "#1c0062",
+            "on-secondary-fixed-variant": "#3c4d00",
+            "error-container":            "#ffdad6",
+            "inverse-primary":            "#cabeff",
+            "outline":                    "#797586",
+            "on-surface":                 "#1b1b1c",
+            "primary-fixed":              "#e6deff",
+            "secondary-container":        "#c1f100",
+            "on-primary":                 "#ffffff",
+            "surface":                    "#fcf8f9",
+            "tertiary-fixed":             "#26fedc",
+            "tertiary":                   "#004e42"
+          },
+          borderRadius: {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "2xl": "24px",
+            "full": "9999px"
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body { font-family: 'Manrope', sans-serif; }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      vertical-align: middle;
+    }
+  </style>
+
+  <link rel="stylesheet" href="assets/css/main.css" />
+</head>
+<body class="bg-surface text-on-surface">
+<div id="app">
+
+  <!-- ── Desktop Sidebar ─────────────────────────────────────── -->
+  <aside class="hidden md:flex fixed left-0 top-0 h-screen w-64 p-6 flex-col justify-between bg-white border-r border-slate-100 z-50">
+    <div>
+      <div class="text-2xl font-black tracking-tighter text-primary mb-8">Urban Pulse</div>
+      <nav class="space-y-1" aria-label="주 메뉴">
+        <button type="button" class="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left transition-colors"
+          :class="!showFavorites ? 'bg-purple-50 font-bold text-primary' : 'text-slate-500 hover:bg-slate-50 hover:text-primary'"
+          :aria-current="!showFavorites ? 'page' : null" @click="setView('home')">
+          <span class="material-symbols-outlined" aria-hidden="true">dashboard</span>
+          <span class="font-medium text-sm">홈</span>
+        </button>
+        <button type="button" class="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left transition-colors"
+          :class="showFavorites ? 'bg-purple-50 font-bold text-primary' : 'text-slate-500 hover:bg-slate-50 hover:text-primary'"
+          :aria-current="showFavorites ? 'page' : null" @click="setView('favorites')">
+          <span class="material-symbols-outlined" aria-hidden="true">favorite</span>
+          <span class="font-medium text-sm">관심 목록</span>
+        </button>
+      </nav>
+    </div>
+    <div class="space-y-4">
+      <div class="flex items-center justify-between rounded-xl bg-purple-50 px-4 py-3 text-primary">
+        <span class="text-sm font-bold">프리미엄 리포트</span>
+        <span class="text-xs">준비 중</span>
+      </div>
+      <div class="pt-4 border-t border-slate-100">
+        <a class="flex items-center gap-3 text-slate-500 px-4 py-3 hover:bg-slate-50 rounded-lg transition-all" href="#">
+          <span class="material-symbols-outlined">settings</span>
+          <span class="font-medium text-sm">설정</span>
+        </a>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── Desktop Top Bar ─────────────────────────────────────── -->
+  <header class="hidden md:flex fixed top-0 right-0 left-64 h-16 items-center justify-between px-8 bg-white/70 backdrop-blur-lg border-b border-slate-100 z-40">
+    <form role="search" class="flex items-center bg-slate-50 px-4 py-2 rounded-full w-96 border border-slate-100 focus-within:border-primary" @submit.prevent>
+      <button type="button" class="flex items-center text-primary mr-2" aria-label="아파트 검색" @click="$refs.desktopSearchInput.focus()">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">search</span>
+      </button>
+      <input ref="desktopSearchInput" v-model="searchQuery" type="search" aria-label="현재 목록에서 아파트 검색"
+        class="bg-transparent text-sm w-full outline-none placeholder:text-slate-400" placeholder="아파트명 또는 지역 검색"
+        @keydown.esc.prevent="searchQuery = ''"/>
+    </form>
+    <div class="flex items-center gap-4">
+      <button class="p-2 text-slate-500 hover:bg-slate-50 rounded-full transition-colors relative">
+        <span class="material-symbols-outlined">notifications</span>
+        <span class="absolute top-2 right-2 w-2 h-2 bg-error rounded-full border-2 border-white"></span>
+      </button>
+      <div class="flex items-center gap-3 pl-4 border-l border-slate-100">
+        <div class="text-right">
+          <p class="text-xs font-bold text-on-surface">실시간 데이터</p>
+          <p class="text-[10px] text-slate-400" v-if="statusMessage">{{ statusMessage }}</p>
+        </div>
+        <div class="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-white font-black text-xs border-2 border-primary-fixed-dim">UP</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── Mobile Top Bar ─────────────────────────────────────── -->
+  <header class="md:hidden fixed top-0 left-0 w-full z-50 bg-white/80 backdrop-blur-xl border-b border-slate-100 flex justify-between items-center px-5 h-16 shadow-sm">
+    <form v-if="mobileSearchOpen || searchQuery" role="search" class="flex items-center gap-2 flex-1 min-w-0 mr-3" @submit.prevent>
+      <input ref="mobileSearchInput" v-model="searchQuery" type="search" aria-label="현재 목록에서 아파트 검색"
+        class="min-w-0 flex-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-base outline-none focus:border-primary"
+        placeholder="아파트명 또는 지역 검색" @keydown.esc.prevent="closeMobileSearch"/>
+      <button type="button" class="grid size-10 shrink-0 place-items-center rounded-full text-primary" aria-label="검색 닫기" @click="closeMobileSearch">
+        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+      </button>
+    </form>
+    <div v-else class="flex min-w-0 items-center gap-3">
+      <button ref="mobileSearchButton" type="button" class="grid size-10 -ml-2 shrink-0 place-items-center rounded-full text-primary" aria-label="아파트 검색" @click="openMobileSearch">
+        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+      </button>
+      <h1 class="truncate font-black text-lg tracking-tight text-primary">Urban Pulse</h1>
+    </div>
+    <div class="flex shrink-0 items-center gap-2">
+      <button type="button" aria-label="관심 목록" :aria-pressed="showFavorites"
+        class="inline-flex h-10 items-center gap-1 rounded-full px-2.5 text-xs font-bold"
+        :class="showFavorites ? 'bg-primary-fixed text-primary' : 'text-on-surface-variant hover:bg-slate-50'"
+        @click="setView(showFavorites ? 'home' : 'favorites')">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">favorite</span>
+        관심
+      </button>
+      <button type="button" aria-label="엑셀 다운로드"
+        class="grid size-10 place-items-center rounded-full text-primary hover:bg-slate-50 disabled:opacity-40"
+        @click="exportXlsx" :disabled="!visibleRows.length">
+        <span class="material-symbols-outlined" aria-hidden="true">download</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ── Desktop Main ────────────────────────────────────────── -->
+  <main class="hidden md:block ml-64 min-h-screen">
+    <div class="pt-24 px-8 pb-12">
+
+      <!-- Page Header -->
+      <div class="mb-8 flex flex-wrap justify-between items-end gap-4">
+        <div>
+          <h1 class="text-[32px] font-bold tracking-tight text-on-surface leading-tight">{{ showFavorites ? '관심 목록' : '아파트 시세 분석' }}</h1>
+          <p class="text-slate-500 mt-1">{{ showFavorites ? '이 브라우저에 저장한 단지와 전용면적' : '실시간 거래 데이터 기반 서울·수도권 시장 현황' }}</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button
+            class="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors border"
+            :class="hideEmptyRows ? 'bg-primary-fixed text-primary border-primary-fixed-dim' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'"
+            @click="toggleHideEmptyRows"
+            title="빈 값 제거"
+          >
+            빈 값 제거
+          </button>
+          <button
+            v-if="regulationColumn"
+            type="button"
+            class="px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap border transition-colors"
+            :class="isFilterActive(regulationColumn) ? 'bg-primary-fixed text-primary border-primary-fixed-dim' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'"
+            :data-chip-col-index="regulationColumn.index"
+            :aria-expanded="openFilterSource === 'chip' && openFilterKey === regulationColumn.index"
+            aria-controls="chip-filter-menu"
+            @click.stop="toggleFilterMenu(regulationColumn, $event, 'chip')"
+          >규제여부</button>
+          <button
+            class="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-semibold hover:bg-slate-50 transition-colors"
+            @click="resetFilters"
+          >
+            <span class="material-symbols-outlined" style="font-size:16px;">filter_list</span>
+            필터 초기화
+          </button>
+          <button
+            class="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg text-sm font-semibold shadow-md active:scale-95 transition-all"
+            @click="exportXlsx"
+            :disabled="!visibleRows.length"
+          >
+            <span class="material-symbols-outlined" style="font-size:16px;">download</span>
+            데이터 추출
+          </button>
+        </div>
+      </div>
+
+      <!-- Bento Stats Grid -->
+      <div v-if="!showFavorites" class="grid grid-cols-4 gap-6 mb-8">
+        <div class="glass-card p-6 rounded-2xl shadow-[0_10px_30px_rgba(0,0,0,0.02)] border border-slate-100">
+          <div class="flex justify-between items-start mb-4">
+            <div class="p-2 bg-purple-100 text-primary rounded-lg">
+              <span class="material-symbols-outlined">trending_up</span>
+            </div>
+            <span class="text-[10px] text-secondary font-bold px-2 py-1 bg-secondary-container rounded-full">분석 대상</span>
+          </div>
+          <p class="text-slate-500 text-sm font-medium">전체 단지 수</p>
+          <h3 class="text-[24px] font-bold tracking-tight mt-1">{{ visibleRows.length.toLocaleString() }}건</h3>
+          <div class="mt-4 h-1 w-full bg-slate-100 rounded-full overflow-hidden">
+            <div class="h-full bg-primary rounded-full w-3/4"></div>
+          </div>
+        </div>
+        <div class="glass-card p-6 rounded-2xl shadow-[0_10px_30px_rgba(0,0,0,0.02)] border border-slate-100">
+          <div class="flex justify-between items-start mb-4">
+            <div class="p-2 bg-lime-100 text-secondary rounded-lg">
+              <span class="material-symbols-outlined">local_fire_department</span>
+            </div>
+            <span class="text-[10px] text-primary font-bold px-2 py-1 bg-primary-fixed rounded-full">HOT</span>
+          </div>
+          <p class="text-slate-500 text-sm font-medium">최다 단지 지역구</p>
+          <h3 class="text-[24px] font-bold tracking-tight mt-1">{{ topRegion }}</h3>
+          <p class="text-xs text-slate-400 mt-2">필터 결과 기준</p>
+        </div>
+        <div class="glass-card p-6 rounded-2xl shadow-[0_10px_30px_rgba(0,0,0,0.02)] border border-slate-100">
+          <div class="flex justify-between items-start mb-4">
+            <div class="p-2 bg-blue-100 text-blue-600 rounded-lg">
+              <span class="material-symbols-outlined">key</span>
+            </div>
+          </div>
+          <p class="text-slate-500 text-sm font-medium">평균 전세가율</p>
+          <h3 class="text-[24px] font-bold tracking-tight mt-1">{{ avgJeonseRate }}</h3>
+          <div class="flex items-center gap-1 mt-2">
+            <span class="material-symbols-outlined text-slate-400" style="font-size:12px;">analytics</span>
+            <span class="text-xs text-slate-400 font-bold">필터 결과 기준</span>
+          </div>
+        </div>
+        <div class="glass-card p-6 rounded-2xl shadow-[0_10px_30px_rgba(0,0,0,0.02)] border border-slate-100">
+          <div class="flex justify-between items-start mb-4">
+            <div class="p-2 bg-orange-100 text-orange-600 rounded-lg">
+              <span class="material-symbols-outlined">home_work</span>
+            </div>
+          </div>
+          <p class="text-slate-500 text-sm font-medium">평균 매전갭</p>
+          <h3 class="text-[24px] font-bold tracking-tight mt-1">{{ avgGap }}</h3>
+          <p class="text-xs text-slate-400 mt-2">필터 결과 기준</p>
+        </div>
+      </div>
+
+      <!-- Main Data Table Card -->
+      <p v-if="favoriteError" role="alert" class="mb-4 text-sm text-error">{{ favoriteError }}</p>
+      <div class="bg-white rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.03)] border border-slate-100 overflow-hidden">
+        <div class="px-8 py-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+          <h2 class="font-bold text-on-surface">{{ showFavorites ? '저장한 단지 시세' : '시장 분석 상세 데이터' }}</h2>
+          <div class="flex gap-4">
+            <span class="flex items-center gap-1 text-xs font-semibold text-slate-400">
+              <span class="w-2 h-2 bg-primary rounded-full"></span> 매매가 기준
+            </span>
+            <span class="flex items-center gap-1 text-xs font-semibold text-slate-400">
+              <span class="w-2 h-2 rounded-full" style="background:#abd600;"></span> 전세가 기준
+            </span>
+          </div>
+        </div>
+
+        <div class="table-wrap" @scroll="repositionOpenFilterMenu">
+          <table v-if="tableRows.length">
+            <colgroup>
+              <col style="width: 4rem" />
+              <col v-for="col in visibleColumns" :key="col.index" :style="columnStyle(col)" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col" rowspan="2">관심</th>
+                <th v-for="group in visibleGroups" :key="group.title" :colspan="group.colspan" :data-group="group.title">{{ group.title }}</th>
+              </tr>
+              <tr>
+                <th v-for="col in visibleColumns" :key="col.index" :data-col-index="col.index">
+                  <div class="col-head">
+                    <span class="col-title" :class="{ active: isFilterActive(col) }" @click.stop="toggleFilterMenu(col, $event)">{{ col.name }}</span>
+                    <button class="icon-btn sort-indicator" :class="{ active: sortKey === col.index }" @click.stop="toggleSort(col)" type="button">{{ sortIcon(col) }}</button>
+                    <div v-if="openFilterKey === col.index && openFilterSource !== 'chip'" class="filter-menu is-open" :style="filterMenuStyle" @click.stop>
+                      <template v-if="col.numeric">
+                        <div class="numeric-filter">
+                          <div class="numeric-row">
+                            <select class="numeric-select" :value="numericFilterState(col)[0].op" @change="handleNumericOpChange(col, 0, $event)">
+                              <option v-for="option in numericFilterOptions" :key="option.value || 'default'" :value="option.value">{{ option.label }}</option>
+                            </select>
+                            <input class="numeric-input" type="text" inputmode="decimal" placeholder="값 입력" :value="numericFilterState(col)[0].value" @input="handleNumericValueInput(col, 0, $event)" />
+                          </div>
+                          <div v-if="showSecondNumericRow(col)" class="numeric-row">
+                            <select class="numeric-select" :value="numericFilterState(col)[1].op" @change="handleNumericOpChange(col, 1, $event)">
+                              <option v-for="option in numericFilterOptions" :key="option.value || 'default-2'" :value="option.value">{{ option.label }}</option>
+                            </select>
+                            <input class="numeric-input" type="text" inputmode="decimal" placeholder="값 입력" :value="numericFilterState(col)[1].value" @input="handleNumericValueInput(col, 1, $event)" />
+                          </div>
+                        </div>
+                        <div class="numeric-actions">
+                          <button class="numeric-clear-btn" type="button" @click="clearNumericFilters(col)">필터 해제</button>
+                        </div>
+                        <div class="filter-divider"></div>
+                      </template>
+                      <label class="filter-item">
+                        <input type="checkbox" :checked="isAllSelected(col)" @change="toggleAll(col, $event)" />
+                        <span>전체</span>
+                      </label>
+                      <div class="filter-divider"></div>
+                      <label
+                        v-for="item in filterOptionsFor(col)"
+                        :key="item.value"
+                        class="filter-item"
+                        :class="{ unavailable: !item.available }"
+                      >
+                        <input
+                          type="checkbox"
+                          :checked="isValueChecked(col, item.value)"
+                          :disabled="isOptionDisabled(col, item)"
+                          @change="toggleValue(col, item.value)"
+                        />
+                        <span class="filter-label">{{ item.label }}</span>
+                        <span class="filter-count">{{ item.count.toLocaleString() }}건</span>
+                      </label>
+                    </div>
+                  </div>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in apartmentRows" :key="row.key" class="hover:bg-slate-50/80 transition-colors">
+                <td class="favorite-cell">
+                  <button v-if="row.key" type="button" class="inline-flex size-7 items-center justify-center rounded-md align-middle hover:bg-purple-50 hover:text-primary"
+                    :class="favoriteKeys.has(row.key) ? 'text-primary' : 'text-slate-500'"
+                    :aria-label="row.favoriteLabel" :aria-pressed="favoriteKeys.has(row.key)"
+                    :title="favoriteKeys.has(row.key) ? '관심 목록에서 삭제' : '관심 목록에 추가'"
+                    @click="toggleFavorite(row.key)">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true"
+                      :style="{ fontVariationSettings: favoriteKeys.has(row.key) ? '\'FILL\' 1' : '\'FILL\' 0' }">favorite</span>
+                  </button>
+                </td>
+                <td v-for="(cell, cellIdx) in row.cells" :key="cellIdx" :class="tdClass(visibleColumns[cellIdx])">{{ cell }}</td>
+              </tr>
+              <tr v-if="!visibleRows.length" class="empty-result-row">
+                <td :colspan="visibleColumns.length + 1">{{ emptyResultMessage }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <div v-else class="empty">
+            <span class="material-symbols-outlined" style="font-size:40px; display:block; margin-bottom:12px; color:#c9c4d7;">hourglass_empty</span>
+            <p>데이터가 없습니다. 스프레드시트 URL 설정을 확인해주세요.</p>
+          </div>
+        </div>
+
+        <div class="px-8 py-5 border-t border-slate-100 flex justify-between items-center bg-white">
+          <p class="text-xs text-slate-400 font-medium">전체 {{ visibleRows.length.toLocaleString() }}개 표시 중</p>
+        </div>
+      </div>
+
+      <!-- Bottom Analysis Grid -->
+      <div v-if="!showFavorites" class="grid grid-cols-3 gap-8 mt-8">
+        <div class="col-span-2 glass-card p-8 rounded-2xl border border-slate-100 shadow-[0_10px_40px_rgba(0,0,0,0.03)]">
+          <div class="flex justify-between items-center mb-6">
+            <h3 class="font-bold text-lg text-on-surface">지역별 매전갭 트렌드</h3>
+            <select class="bg-slate-50 border-none text-xs font-bold text-slate-500 rounded-lg focus:ring-primary">
+              <option>최근 6개월</option>
+              <option>최근 1년</option>
+            </select>
+          </div>
+          <div class="h-64 flex gap-4 px-4" style="align-items:stretch;">
+            <div class="flex-1 bg-primary/10 rounded-t-xl relative">
+              <div class="bg-primary/40 w-full rounded-t-xl absolute bottom-0" style="height:60%"></div>
+            </div>
+            <div class="flex-1 bg-primary/10 rounded-t-xl relative">
+              <div class="bg-primary/50 w-full rounded-t-xl absolute bottom-0" style="height:75%"></div>
+            </div>
+            <div class="flex-1 bg-primary/10 rounded-t-xl relative">
+              <div class="bg-primary/60 w-full rounded-t-xl absolute bottom-0" style="height:65%"></div>
+            </div>
+            <div class="flex-1 bg-primary/10 rounded-t-xl relative">
+              <div class="bg-primary/70 w-full rounded-t-xl absolute bottom-0" style="height:85%"></div>
+            </div>
+            <div class="flex-1 bg-primary/10 rounded-t-xl relative">
+              <div class="bg-primary/80 w-full rounded-t-xl absolute bottom-0" style="height:70%"></div>
+            </div>
+            <div class="flex-1 bg-primary/10 rounded-t-xl relative">
+              <div class="bg-primary w-full rounded-t-xl absolute bottom-0" style="height:95%"></div>
+            </div>
+          </div>
+          <div class="flex justify-between mt-4 px-4 text-[11px] text-slate-400 font-bold uppercase">
+            <span>11월</span><span>12월</span><span>1월</span><span>2월</span><span>3월</span><span>4월</span>
+          </div>
+        </div>
+        <div class="glass-card p-8 rounded-2xl border border-slate-100 shadow-[0_10px_40px_rgba(0,0,0,0.03)] flex flex-col justify-between">
+          <div>
+            <h3 class="font-bold text-lg text-on-surface mb-2">실시간 핫이슈</h3>
+            <p class="text-xs text-slate-500 mb-6">지금 가장 많이 검색한 키워드</p>
+            <div class="space-y-4">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                  <span class="text-primary font-black italic">01</span>
+                  <span class="text-sm font-semibold">반포 래미안 원베일리</span>
+                </div>
+                <span class="material-symbols-outlined text-secondary" style="font-size:18px;">trending_up</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                  <span class="text-primary font-black italic">02</span>
+                  <span class="text-sm font-semibold">청량리 7구역 분양</span>
+                </div>
+                <span class="material-symbols-outlined text-secondary" style="font-size:18px;">trending_up</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                  <span class="text-primary font-black italic">03</span>
+                  <span class="text-sm font-semibold">신생아 특례 대출</span>
+                </div>
+                <span class="material-symbols-outlined text-slate-300" style="font-size:18px;">horizontal_rule</span>
+              </div>
+            </div>
+          </div>
+          <div class="mt-8 p-4 bg-primary-fixed rounded-2xl">
+            <p class="text-[10px] font-bold text-primary uppercase mb-1">Expert Opinion</p>
+            <p class="text-xs text-on-primary-fixed-variant leading-relaxed">
+              "최근 전세가 상승세가 뚜렷해지며 전세가율이 회복되는 단지들을 주목할 필요가 있습니다."
+            </p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- ── Mobile Main ─────────────────────────────────────────── -->
+  <main class="md:hidden pt-20 pb-32 px-5 max-w-md mx-auto">
+
+    <!-- Location & Title -->
+    <section class="mb-6 mt-4">
+      <div v-if="!showFavorites" class="flex items-center gap-1 mb-1">
+        <span class="material-symbols-outlined text-primary" style="font-size:18px;">location_on</span>
+        <span class="text-xs font-semibold text-outline">{{ topRegion !== '—' ? topRegion : '서울·수도권' }}</span>
+      </div>
+      <h2 class="text-[24px] font-bold tracking-tight text-on-surface">{{ showFavorites ? '관심 목록' : '아파트 시세 분석' }}</h2>
+    </section>
+
+    <!-- Summary Cards -->
+    <div v-if="!showFavorites" class="grid grid-cols-2 gap-3 mb-8">
+      <div class="bg-primary-container p-4 rounded-2xl flex flex-col justify-between h-32" style="box-shadow:0 10px 30px rgba(0,0,0,0.04)">
+        <span class="text-[10px] font-bold text-on-primary-container uppercase opacity-80 tracking-wider">평균 매매가</span>
+        <div class="mt-auto">
+          <p class="text-[24px] font-bold text-on-primary">{{ avgSalePrice }}</p>
+          <div class="flex items-center gap-1 text-on-primary-container text-xs">
+            <span class="material-symbols-outlined" style="font-size:14px;">trending_up</span>
+            <span>필터 결과 기준</span>
+          </div>
+        </div>
+      </div>
+      <div class="bg-secondary-container p-4 rounded-2xl flex flex-col justify-between h-32" style="box-shadow:0 10px 30px rgba(0,0,0,0.04)">
+        <span class="text-[10px] font-bold text-on-secondary-container uppercase opacity-80 tracking-wider">평균 매전갭</span>
+        <div class="mt-auto">
+          <p class="text-[24px] font-bold text-on-secondary-fixed">{{ avgGap }}</p>
+          <div class="flex items-center gap-1 text-on-secondary-container text-xs">
+            <span class="material-symbols-outlined" style="font-size:14px;">analytics</span>
+            <span>{{ visibleRows.length }}건 기준</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filter Chips -->
+    <div class="flex gap-2 mb-6 overflow-x-auto pb-2 no-scrollbar">
+      <button
+        class="px-4 py-2 rounded-full font-bold text-xs whitespace-nowrap active:scale-95 transition-all"
+        :class="!hasAnyFilter ? 'bg-primary text-on-primary shadow-md' : 'bg-white border border-outline-variant text-on-surface-variant'"
+        @click="resetAll"
+      >{{ showFavorites ? '전체 관심 단지' : '전체 단지' }}</button>
+      <button
+        class="px-4 py-2 rounded-full font-bold text-xs whitespace-nowrap active:scale-95 transition-all border"
+        :class="hideEmptyRows ? 'bg-primary-fixed border-primary text-primary' : 'bg-white border-outline-variant text-on-surface-variant'"
+        @click="toggleHideEmptyRows"
+      >빈 값 제거</button>
+      <button
+        v-for="chip in filterChips"
+        :key="chip.name"
+        type="button"
+        class="px-4 py-2 rounded-full font-bold text-xs whitespace-nowrap active:scale-95 transition-all border"
+        :class="chip.col && isFilterActive(chip.col) ? 'bg-primary-fixed border-primary text-primary' : 'bg-white border-outline-variant text-on-surface-variant'"
+        :data-chip-col-index="chip.col.index"
+        :aria-expanded="openFilterSource === 'chip' && openFilterKey === chip.col.index"
+        aria-controls="chip-filter-menu"
+        @click.stop="openChipFilter(chip, $event)"
+      >{{ chip.name }}</button>
+    </div>
+    <!-- Mobile View Switch -->
+    <div class="mb-4 flex items-center justify-between gap-3">
+      <span class="text-xs font-bold text-outline">보기 방식</span>
+      <div class="flex rounded-full border border-outline-variant bg-white p-1 shadow-sm">
+        <button
+          class="px-4 py-1.5 rounded-full text-xs font-bold transition-all"
+          :class="mobileViewMode === 'table' ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface-variant'"
+          type="button"
+          @click="setMobileViewMode('table')"
+        >표</button>
+        <button
+          class="px-4 py-1.5 rounded-full text-xs font-bold transition-all"
+          :class="mobileViewMode !== 'table' ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface-variant'"
+          type="button"
+          @click="setMobileViewMode('card')"
+        >카드형</button>
+      </div>
+    </div>
+
+    <p v-if="favoriteError" role="alert" class="mb-4 text-sm text-error">{{ favoriteError }}</p>
+
+    <!-- Table View -->
+    <div
+      v-if="mobileViewMode === 'table'"
+      class="bg-white rounded-2xl border border-slate-100 overflow-hidden mb-4"
+      style="box-shadow:0 10px 30px rgba(0,0,0,0.04)"
+    >
+      <div class="px-4 py-3 border-b border-slate-100 flex justify-between items-center bg-slate-50/70">
+        <h3 class="text-sm font-bold text-on-surface">상세 데이터</h3>
+        <span class="text-[11px] font-semibold text-slate-400">{{ visibleRows.length.toLocaleString() }}개</span>
+      </div>
+      <div class="table-wrap" @scroll="repositionOpenFilterMenu">
+        <table v-if="tableRows.length">
+          <colgroup>
+            <col style="width: 3.5rem" />
+            <col v-for="col in visibleColumns" :key="col.index" :style="columnStyle(col)" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col" rowspan="2" class="favorite-cell">관심</th>
+              <th v-for="group in visibleGroups" :key="group.title" :colspan="group.colspan" :data-group="group.title">{{ group.title }}</th>
+            </tr>
+            <tr>
+              <th v-for="col in visibleColumns" :key="col.index" :data-col-index="col.index">
+                <div class="col-head">
+                  <span class="col-title" :class="{ active: isFilterActive(col) }" @click.stop="toggleFilterMenu(col, $event)">{{ col.name }}</span>
+                  <button class="icon-btn sort-indicator" :class="{ active: sortKey === col.index }" @click.stop="toggleSort(col)" type="button">{{ sortIcon(col) }}</button>
+                  <div v-if="openFilterKey === col.index && openFilterSource !== 'chip'" class="filter-menu is-open" :style="filterMenuStyle" @click.stop>
+                    <template v-if="col.numeric">
+                      <div class="numeric-filter">
+                        <div class="numeric-row">
+                          <select class="numeric-select" :value="numericFilterState(col)[0].op" @change="handleNumericOpChange(col, 0, $event)">
+                            <option v-for="option in numericFilterOptions" :key="option.value || 'default'" :value="option.value">{{ option.label }}</option>
+                          </select>
+                          <input class="numeric-input" type="text" inputmode="decimal" placeholder="값 입력" :value="numericFilterState(col)[0].value" @input="handleNumericValueInput(col, 0, $event)" />
+                        </div>
+                        <div v-if="showSecondNumericRow(col)" class="numeric-row">
+                          <select class="numeric-select" :value="numericFilterState(col)[1].op" @change="handleNumericOpChange(col, 1, $event)">
+                            <option v-for="option in numericFilterOptions" :key="option.value || 'default-2'" :value="option.value">{{ option.label }}</option>
+                          </select>
+                          <input class="numeric-input" type="text" inputmode="decimal" placeholder="값 입력" :value="numericFilterState(col)[1].value" @input="handleNumericValueInput(col, 1, $event)" />
+                        </div>
+                      </div>
+                      <div class="numeric-actions">
+                        <button class="numeric-clear-btn" type="button" @click="clearNumericFilters(col)">필터 해제</button>
+                      </div>
+                      <div class="filter-divider"></div>
+                    </template>
+                    <label class="filter-item">
+                      <input type="checkbox" :checked="isAllSelected(col)" @change="toggleAll(col, $event)" />
+                      <span>전체</span>
+                    </label>
+                    <div class="filter-divider"></div>
+                    <label
+                      v-for="item in filterOptionsFor(col)"
+                      :key="item.value"
+                      class="filter-item"
+                      :class="{ unavailable: !item.available }"
+                    >
+                      <input
+                        type="checkbox"
+                        :checked="isValueChecked(col, item.value)"
+                        :disabled="isOptionDisabled(col, item)"
+                        @change="toggleValue(col, item.value)"
+                      />
+                      <span class="filter-label">{{ item.label }}</span>
+                      <span class="filter-count">{{ item.count.toLocaleString() }}건</span>
+                    </label>
+                  </div>
+                </div>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in apartmentRows" :key="row.key" class="hover:bg-slate-50/80 transition-colors">
+              <td class="favorite-cell">
+                <button v-if="row.key" type="button" class="inline-grid size-11 place-items-center rounded-full align-middle hover:bg-purple-50 hover:text-primary"
+                  :class="favoriteKeys.has(row.key) ? 'text-primary' : 'text-slate-500'"
+                  :aria-label="row.favoriteLabel" :aria-pressed="favoriteKeys.has(row.key)" @click="toggleFavorite(row.key)">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true"
+                    :style="{ fontVariationSettings: favoriteKeys.has(row.key) ? '\'FILL\' 1' : '\'FILL\' 0' }">favorite</span>
+                </button>
+              </td>
+              <td v-for="(cell, cellIdx) in row.cells" :key="cellIdx" :class="tdClass(visibleColumns[cellIdx])">{{ cell }}</td>
+            </tr>
+            <tr v-if="!visibleRows.length" class="empty-result-row">
+              <td :colspan="visibleColumns.length + 1">{{ emptyResultMessage }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div v-else class="empty">
+          <span class="material-symbols-outlined" style="font-size:40px; display:block; margin-bottom:12px; color:#c9c4d7;">hourglass_empty</span>
+          <p>데이터를 불러오는 중...</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card List -->
+    <div class="space-y-4" v-if="mobileViewMode !== 'table' && mobileCards.length">
+      <div
+        v-for="card in mobileCards"
+        :key="card.key"
+        class="bg-white rounded-2xl p-5 border border-slate-100 flex flex-col gap-4"
+        style="box-shadow:0 10px 30px rgba(0,0,0,0.04)"
+      >
+        <div class="flex justify-between items-start">
+          <div>
+            <div class="flex gap-2 mb-1 flex-wrap">
+              <span v-if="card.region" class="px-2 py-0.5 bg-surface-container-high text-on-surface-variant rounded-md text-[10px] font-bold">{{ card.region }}</span>
+              <span v-if="card.units" class="px-2 py-0.5 bg-surface-container-high text-on-surface-variant rounded-md text-[10px] font-bold">{{ card.units }}세대</span>
+            </div>
+            <h3 class="text-[18px] font-bold text-on-surface">{{ card.name }}</h3>
+            <p v-if="card.dong" class="text-xs text-slate-400 mt-0.5">{{ card.dong }}</p>
+          </div>
+          <button v-if="card.key" type="button" class="grid size-11 shrink-0 place-items-center rounded-full hover:bg-purple-50 hover:text-primary"
+            :class="favoriteKeys.has(card.key) ? 'bg-purple-50 text-primary' : 'text-outline'"
+            :aria-label="card.favoriteLabel" :aria-pressed="favoriteKeys.has(card.key)" @click="toggleFavorite(card.key)">
+            <span class="material-symbols-outlined" aria-hidden="true"
+              :style="{ fontVariationSettings: favoriteKeys.has(card.key) ? '\'FILL\' 1' : '\'FILL\' 0' }">favorite</span>
+          </button>
+        </div>
+        <div class="grid grid-cols-3 gap-2 bg-surface-container-lowest rounded-xl p-3 border border-slate-50">
+          <div class="flex flex-col">
+            <span class="text-[10px] text-outline font-semibold mb-1">매매가</span>
+            <span class="text-base font-bold text-on-surface">{{ card.salePrice }}</span>
+          </div>
+          <div class="flex flex-col border-x border-slate-100 px-3">
+            <span class="text-[10px] text-primary font-bold mb-1">매전갭</span>
+            <span class="text-base font-bold text-primary">{{ card.gap }}</span>
+          </div>
+          <div class="flex flex-col pl-2">
+            <span class="text-[10px] text-secondary font-bold mb-1">전세가율</span>
+            <span class="text-base font-bold text-secondary">{{ card.jeonseRate }}</span>
+          </div>
+        </div>
+        <div v-if="card.saleContractDate || card.rentPrice || card.rentContractDate" class="text-[11px] text-outline space-y-1">
+          <p v-if="card.saleContractDate">매매 계약일 {{ card.saleContractDate }}</p>
+          <p v-if="card.rentPrice || card.rentContractDate">
+            전세 <span v-if="card.rentPrice">{{ card.rentPrice }}</span>
+            <span v-if="card.rentContractDate">{{ card.rentPrice ? '· ' : '' }}계약일 {{ card.rentContractDate }}</span>
+          </p>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] text-outline">{{ [card.size, card.builtYear].filter(Boolean).join(' · ') }}</span>
+          <span class="text-[11px] text-outline">{{ card.updatedAt }}</span>
+        </div>
+      </div>
+    </div>
+    <div v-else-if="mobileViewMode !== 'table'" class="py-16 text-center text-slate-400 text-sm">
+      <span class="material-symbols-outlined" style="font-size:40px; display:block; margin-bottom:12px; color:#c9c4d7;">hourglass_empty</span>
+      <p>{{ tableRows.length ? emptyResultMessage : '데이터를 불러오는 중...' }}</p>
+    </div>
+
+  </main>
+
+  <div
+    v-if="openFilterSource === 'chip' && openFilterColumn"
+    id="chip-filter-menu"
+    class="filter-menu chip-filter is-open"
+    :style="filterMenuStyle"
+    @click.stop
+  >
+    <template v-if="isRangeSliderColumn(openFilterColumn)">
+      <div class="range-filter">
+        <div class="range-values">
+          <span>{{ formatRangeValue(openFilterColumn, rangeFilterValue(openFilterColumn, 0)) }}</span>
+          <span>{{ formatRangeValue(openFilterColumn, rangeFilterValue(openFilterColumn, 1)) }}</span>
+        </div>
+        <div class="range-slider">
+          <div class="range-track"></div>
+          <div class="range-fill" :style="rangeFillStyle(openFilterColumn)"></div>
+          <input
+            type="range"
+            :min="rangeBoundsFor(openFilterColumn).min"
+            :max="rangeBoundsFor(openFilterColumn).max"
+            :step="rangeBoundsFor(openFilterColumn).step"
+            :value="rangeFilterValue(openFilterColumn, 0)"
+            @input="handleRangeFilterInput(openFilterColumn, 0, $event)"
+          />
+          <input
+            type="range"
+            :min="rangeBoundsFor(openFilterColumn).min"
+            :max="rangeBoundsFor(openFilterColumn).max"
+            :step="rangeBoundsFor(openFilterColumn).step"
+            :value="rangeFilterValue(openFilterColumn, 1)"
+            @input="handleRangeFilterInput(openFilterColumn, 1, $event)"
+          />
+        </div>
+        <div class="range-marks">
+          <span v-for="mark in rangeBoundsFor(openFilterColumn).marks" :key="mark">{{ formatRangeValue(openFilterColumn, mark) }}</span>
+        </div>
+      </div>
+      <div class="numeric-actions">
+        <button class="numeric-clear-btn" type="button" @click="clearNumericFilters(openFilterColumn)">필터 해제</button>
+      </div>
+    </template>
+    <template v-else>
+      <template v-if="openFilterColumn.numeric">
+        <div class="numeric-filter">
+          <div class="numeric-row">
+            <select class="numeric-select" :value="numericFilterState(openFilterColumn)[0].op" @change="handleNumericOpChange(openFilterColumn, 0, $event)">
+              <option v-for="option in numericFilterOptions" :key="option.value || 'chip-default'" :value="option.value">{{ option.label }}</option>
+            </select>
+            <input class="numeric-input" type="text" inputmode="decimal" placeholder="값 입력" :value="numericFilterState(openFilterColumn)[0].value" @input="handleNumericValueInput(openFilterColumn, 0, $event)" />
+          </div>
+          <div v-if="showSecondNumericRow(openFilterColumn)" class="numeric-row">
+            <select class="numeric-select" :value="numericFilterState(openFilterColumn)[1].op" @change="handleNumericOpChange(openFilterColumn, 1, $event)">
+              <option v-for="option in numericFilterOptions" :key="option.value || 'chip-default-2'" :value="option.value">{{ option.label }}</option>
+            </select>
+            <input class="numeric-input" type="text" inputmode="decimal" placeholder="값 입력" :value="numericFilterState(openFilterColumn)[1].value" @input="handleNumericValueInput(openFilterColumn, 1, $event)" />
+          </div>
+        </div>
+        <div class="numeric-actions">
+          <button class="numeric-clear-btn" type="button" @click="clearNumericFilters(openFilterColumn)">필터 해제</button>
+        </div>
+        <div class="filter-divider"></div>
+      </template>
+      <label class="filter-item">
+        <input type="checkbox" :checked="isAllSelected(openFilterColumn)" @change="toggleAll(openFilterColumn, $event)" />
+        <span>전체</span>
+      </label>
+      <div class="filter-divider"></div>
+      <label
+        v-for="item in filterOptionsFor(openFilterColumn)"
+        :key="item.value"
+        class="filter-item"
+        :class="{ unavailable: !item.available }"
+      >
+        <input
+          type="checkbox"
+          :checked="isValueChecked(openFilterColumn, item.value)"
+          :disabled="isOptionDisabled(openFilterColumn, item)"
+          @change="toggleValue(openFilterColumn, item.value)"
+        />
+        <span class="filter-label">{{ item.label }}</span>
+        <span class="filter-count">{{ item.count.toLocaleString() }}건</span>
+      </label>
+    </template>
+  </div>
+
+</div>
+
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<script src="https://unpkg.com/papaparse@5.4.1/papaparse.min.js"></script>
+<script src="assets/js/config.js"></script>
+<script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>
